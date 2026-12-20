@@ -547,6 +547,25 @@ jobs:
           echo "没有包级失败"
         fi
 
+    - name: 提取编译错误摘要
+      if: always()
+      run: |
+        ERR="$GITHUB_WORKSPACE/build-errors.txt"
+        : > "$ERR"
+        if [ -f pkg-build.log ]; then
+          grep -nE '(^| )(error:|fatal error:|undefined reference|No such file or directory|Error [0-9]+|\*\*\*)' pkg-build.log | tail -120 >> "$ERR" || true
+        fi
+        echo "---- build-errors.txt ----"
+        tail -60 "$ERR" || true
+
+    - name: 上传编译错误摘要
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: build-errors
+        path: ${{ github.workspace }}/build-errors.txt
+        if-no-files-found: warn
+
     - name: 提取 wcn36xx.ko 原始模块
       if: always()
       run: |
