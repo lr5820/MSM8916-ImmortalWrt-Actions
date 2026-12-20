@@ -63,7 +63,7 @@ on:
         type: boolean
 
 env:
-  REPO_URL: https://github.com/immortalwrt/immortalwrt
+  REPO_URL: https://github.com/lr5820/immortalwrt
   REPO_BRANCH: master
   CACHE_BRANCH: master
   FEEDS_CONF: feeds.conf.default
@@ -239,40 +239,25 @@ jobs:
         echo "HEAD: $(git -C /mnt/openwrt rev-parse --short HEAD)"
 
     # 与主工作流同样的时序要求：必须早于 DIY_P1
-    - name: 解析内核版本（用源码自带）
+    - name: 解析内核版本（固定 7.3.7，与在线设备一致）
       id: kver
       working-directory: /mnt/openwrt
       run: |
         TARGET_MK="$GITHUB_WORKSPACE/scripts/msm89xx/target/linux/msm89xx/Makefile"
         TARGET_KP=$(sed -n 's/^KERNEL_PATCHVER:= *//p' "$TARGET_MK")
-        AVAIL=$(ls target/linux/generic/kernel-* 2>/dev/null \
-                  | sed 's#.*/kernel-##' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tr '\n' ' ')
-        echo "target 要求: ${TARGET_KP:-unknown}；源码自带: ${AVAIL:-（无）}"
-
-        PICK=""
-        case " $AVAIL " in *" $TARGET_KP "*) PICK="$TARGET_KP" ;; esac
-        if [ -z "$PICK" ]; then
-          PICK=$(echo $AVAIL | tr ' ' '\n' | tail -1)
-          [ -n "$PICK" ] || PICK="$TARGET_KP"
-        fi
-        echo "KERNEL_PATCHVER=$PICK" >> "$GITHUB_ENV"
-        # 完整内核版本：PATCHVER 只是 6.12，实际补丁级别写在 kernel-6.12 里
-        # （LINUX_VERSION-6.12 = .103）。tar 名要带完整版本，否则跨 patchlevel
-        # 的产物只能靠时间戳区分，肉眼看不出来。
-        FULL="$PICK"
-        for kv in "target/linux/generic/kernel-$PICK" "include/kernel-$PICK"; do
-          [ -f "$kv" ] || continue
-          PATCH=$(sed -n "s/^LINUX_VERSION-$PICK *= *//p" "$kv" | tr -d "[:space:]")
-          [ -n "$PATCH" ] || continue
-          case "$PATCH" in
-            .*) FULL="$PICK$PATCH" ;;
-            *)  FULL="$PATCH" ;;
-          esac
-          break
-        done
-        echo "kernel=$PICK" >> "$GITHUB_OUTPUT"
+        [ -n "$TARGET_KP" ] || { echo "::error::读不到 target KERNEL_PATCHVER"; exit 1; }
+        KFILE="$GITHUB_WORKSPACE/scripts/msm89xx/target/linux/generic/kernel-$TARGET_KP"
+        [ -f "$KFILE" ] || { echo "::error::覆盖层缺少 $KFILE"; exit 1; }
+        PATCH=$(sed -n "s/^LINUX_VERSION-$TARGET_KP *= *//p" "$KFILE" | tr -d "[:space:]")
+        FULL="$TARGET_KP"
+        case "$PATCH" in
+          .*) FULL="$TARGET_KP$PATCH" ;;
+          *)  [ -n "$PATCH" ] && FULL="$PATCH" ;;
+        esac
+        echo "KERNEL_PATCHVER=$TARGET_KP" >> "$GITHUB_ENV"
+        echo "kernel=$TARGET_KP" >> "$GITHUB_OUTPUT"
         echo "kver_full=$FULL" >> "$GITHUB_OUTPUT"
-        echo "✓ 内核 $PICK（完整 $FULL）"
+        echo "✓ 内核 $TARGET_KP（完整 $FULL，来自覆盖层 $KFILE）"
 
     - name: Load custom DIY_P1_SH
       run: |
