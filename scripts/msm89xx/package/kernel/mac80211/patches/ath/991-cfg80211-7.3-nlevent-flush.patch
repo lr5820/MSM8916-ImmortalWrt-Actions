@@ -1,0 +1,5 @@
+--- a/net/wireless/core.c
++++ b/net/wireless/core.c
+@@ -1867 +1867 @@
+-	wireless_nlevent_flush();
++	wireless_nlevent_flush(dev_net(dev));
