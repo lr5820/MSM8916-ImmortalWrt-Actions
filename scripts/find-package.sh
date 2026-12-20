@@ -26,7 +26,8 @@ fi
 
 # 2) kmod：优先在 mac80211 里找（WiFi 驱动），其余都在 kernel/linux
 if [ "${PKG#kmod-}" != "$PKG" ]; then
-	if grep -rqs --include=Makefile -E "(KernelPackage/|Package/)${PKG}[[:space:],)]" package/kernel/mac80211 2>/dev/null; then
+	BASE="${PKG#kmod-}"
+	if grep -rqs --include=Makefile --include='*.mk' -E "(KernelPackage/|Package/)(kmod-)?${BASE}([[:space:],)]|$)" package/kernel/mac80211 2>/dev/null; then
 		echo "package/kernel/mac80211"
 		exit 0
 	fi
