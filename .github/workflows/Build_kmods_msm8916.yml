@@ -333,7 +333,7 @@ jobs:
         done
         [ "$FAIL" -eq 0 ] || { echo "::error::$FAIL 个包不可用"; exit 1; }
     - name: Cache ccache
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: /mnt/openwrt/.ccache
         key: kmod-ccache-msm8916-${{ env.CACHE_BRANCH }}-${{ github.run_id }}
@@ -546,6 +546,28 @@ jobs:
         else
           echo "没有包级失败"
         fi
+
+    - name: 提取 wcn36xx.ko 原始模块
+      if: always()
+      run: |
+        mkdir -p "$GITHUB_WORKSPACE/wcn36xx-raw"
+        find openwrt/build_dir -type f -name 'wcn36xx.ko' -print -exec cp -v {} "$GITHUB_WORKSPACE/wcn36xx-raw/" \; 2>/dev/null || true
+        ls -l "$GITHUB_WORKSPACE/wcn36xx-raw" || true
+
+    - name: 上传 wcn36xx.ko 原始模块
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: wcn36xx-ko-raw
+        path: ${{ github.workspace }}/wcn36xx-raw/wcn36xx.ko
+        if-no-files-found: warn
+
+    - name: Save ccache
+      if: always()
+      uses: actions/cache/save@v5
+      with:
+        path: /mnt/openwrt/.ccache
+        key: kmod-ccache-msm8916-${{ env.CACHE_BRANCH }}-${{ github.run_id }}
 
     - name: 收集产物
       id: collect
